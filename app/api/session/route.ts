@@ -1,8 +1,3 @@
-
-// It acts as the:
-
-// Authentication + Session Lifecycle Controller
-
 // Used for:
 
 // Patient login

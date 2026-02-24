@@ -10,6 +10,40 @@ interface LoginFormProps {
   onLoginSuccess: (sessionId: string, patientName: string) => void
 }
 
+/* ------------------ VOICE → NUMBER HELPERS ------------------ */
+
+const wordToDigit: Record<string, string> = {
+  zero: '0',
+  one: '1',
+  two: '2',
+  three: '3',
+  four: '4',
+  five: '5',
+  six: '6',
+  seven: '7',
+  eight: '8',
+  nine: '9',
+}
+
+function normalizePhoneText(text: string): string {
+  let cleaned = text.toLowerCase()
+
+  Object.entries(wordToDigit).forEach(([word, digit]) => {
+    const regex = new RegExp(`\\b${word}\\b`, 'g')
+    cleaned = cleaned.replace(regex, digit)
+  })
+
+  return cleaned.replace(/\D/g, '')
+}
+
+function extractPhoneNumber(text: string): string | null {
+  const digits = normalizePhoneText(text)
+  const match = digits.match(/\d{10}/)
+  return match ? match[0] : null
+}
+
+/* ----------------------------------------------------------- */
+
 export function LoginForm({ onLoginSuccess }: LoginFormProps) {
   const [phone, setPhone] = useState('')
   const [isLoading, setIsLoading] = useState(false)
@@ -31,7 +65,7 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: mode === 'patient' ? 'login' : 'admin-login',
+          action: mode === 'patient' ? 'login' : 'admin',
           phone: mode === 'patient' ? phone : undefined,
         }),
       })
@@ -45,74 +79,71 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps) {
 
       onLoginSuccess(data.sessionId, data.patient?.name || 'Administrator')
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'An error occurred during login'
-      )
+      setError(err instanceof Error ? err.message : 'Login error')
     } finally {
       setIsLoading(false)
     }
   }
 
   const handleVoiceTranscript = (transcript: string) => {
-    // Extract phone number from voice input
-    // Simple extraction: look for a sequence of 10 digits
-    const phoneMatch = transcript.match(/\d{10}/)
-    if (phoneMatch) {
-      setPhone(phoneMatch[0])
+    console.log('Voice Transcript:', transcript)
+
+    const phoneNumber = extractPhoneNumber(transcript)
+
+    if (!phoneNumber) {
+      setError('Could not extract phone number. Speak slowly and clearly.')
       setUseVoice(false)
-      // Auto-submit after getting phone
-      setTimeout(() => handleLogin(), 500)
-    } else {
-      setError('Could not extract phone number from voice. Please try again.')
-      setUseVoice(false)
+      return
     }
+
+    setPhone(phoneNumber)
+    setUseVoice(false)
+
+    setTimeout(() => handleLogin(), 500)
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-600 to-blue-800 dark:from-slate-950 dark:to-slate-900 flex items-center justify-center p-4">
-      <Card className="w-full max-w-md bg-white dark:bg-slate-900 shadow-2xl">
+    <div className="min-h-screen bg-gradient-to-br from-blue-600 to-blue-800 flex items-center justify-center p-4">
+      <Card className="w-full max-w-md bg-white shadow-2xl">
         <div className="p-8 space-y-6">
-          {/* Header */}
           <div className="text-center space-y-2">
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+            <h1 className="text-3xl font-bold text-gray-900">
               Medical Portal
             </h1>
-            <p className="text-gray-600 dark:text-gray-300">
-              Voice-Powered Patient Records
+            <p className="text-gray-600">
+              Voice Powered Patient Login
             </p>
           </div>
 
-          {/* Mode Selection */}
-          <div className="flex gap-2 border rounded-lg p-1 bg-gray-100 dark:bg-slate-800">
+          <div className="flex gap-2 border rounded-lg p-1 bg-gray-100">
             <button
               onClick={() => setMode('patient')}
-              className={`flex-1 py-2 px-3 rounded text-sm font-medium transition-all ${
+              className={`flex-1 py-2 px-3 rounded text-sm font-medium ${
                 mode === 'patient'
                   ? 'bg-blue-600 text-white shadow'
-                  : 'text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700'
+                  : 'text-gray-700 hover:bg-gray-200'
               }`}
             >
               Patient
             </button>
             <button
               onClick={() => setMode('admin')}
-              className={`flex-1 py-2 px-3 rounded text-sm font-medium transition-all ${
+              className={`flex-1 py-2 px-3 rounded text-sm font-medium ${
                 mode === 'admin'
                   ? 'bg-blue-600 text-white shadow'
-                  : 'text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700'
+                  : 'text-gray-700 hover:bg-gray-200'
               }`}
             >
               Admin
             </button>
           </div>
 
-          {/* Login Content */}
           {mode === 'patient' ? (
             <div className="space-y-4">
               {!useVoice ? (
                 <>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  <div>
+                    <label className="text-sm font-medium text-gray-700">
                       Phone Number
                     </label>
                     <input
@@ -120,11 +151,8 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps) {
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="9876543210"
-                      className="w-full px-4 py-2 border rounded-lg dark:bg-slate-800 dark:border-slate-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                      Enter your 10-digit phone number
-                    </p>
                   </div>
 
                   <Button
@@ -152,13 +180,12 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps) {
                 </>
               ) : (
                 <>
-                  <p className="text-sm text-gray-600 dark:text-gray-300 text-center mb-4">
-                    Say your phone number
+                  <p className="text-sm text-gray-600 text-center">
+                    Speak your phone number clearly
                   </p>
-                  <VoiceRecorder
-                    onTranscript={handleVoiceTranscript}
-                    isLoading={isLoading}
-                  />
+
+                  <VoiceRecorder onTranscript={handleVoiceTranscript} />
+
                   <Button
                     onClick={() => setUseVoice(false)}
                     variant="outline"
@@ -170,10 +197,7 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps) {
               )}
             </div>
           ) : (
-            <div className="space-y-4 py-4">
-              <p className="text-sm text-gray-600 dark:text-gray-300 text-center">
-                Administrator access for medical facility staff
-              </p>
+            <div className="space-y-4">
               <Button
                 onClick={handleLogin}
                 disabled={isLoading}
@@ -191,20 +215,12 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps) {
             </div>
           )}
 
-          {/* Error Message */}
           {error && (
-            <div className="flex gap-3 p-3 bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg">
-              <AlertCircle className="text-red-600 dark:text-red-400" size={18} />
-              <p className="text-sm text-red-700 dark:text-red-200">{error}</p>
+            <div className="flex gap-3 p-3 bg-red-50 border border-red-200 rounded-lg">
+              <AlertCircle className="text-red-600" size={18} />
+              <p className="text-sm text-red-700">{error}</p>
             </div>
           )}
-
-          {/* Demo Info */}
-          <div className="p-3 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800">
-            <p className="text-xs text-blue-700 dark:text-blue-200">
-              <strong>Demo Phone Numbers:</strong> 9876543210, 9876543211, 9876543212, etc.
-            </p>
-          </div>
         </div>
       </Card>
     </div>

@@ -99,8 +99,9 @@ export function ChatInterface({
   }
 
   const handleVoiceTranscript = (transcript: string) => {
-    sendMessage(transcript)
-  }
+  setInput(transcript)      // Put text in input box
+}
+
 
   return (
     <div className="flex flex-col h-screen bg-gradient-to-b from-blue-50 to-white dark:from-slate-950 dark:to-slate-900">
